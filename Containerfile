@@ -20,7 +20,7 @@ ARG JULIA_VERSION=1.11
 
 # The digest is written on the FROM line, not behind an ARG: `tools/check-containerfile.sh`
 # inspects FROM lines, and a pin it cannot see is not a control.
-FROM cgr.dev/chainguard/wolfi-base@sha256:c2a4815b6ca49b9bbafd451b4bde690d567a86b2b6b54877faac8082a7bc4296 AS runtime
+FROM cgr.dev/chainguard/wolfi-base@sha256:f451ed0bb366a673c00f8c785c525714aee443096c7e2376b7b98aa0b74c88d7 AS runtime
 
 LABEL org.opencontainers.image.title="proglanging-languages" \
       org.opencontainers.image.description="Estate language-policy analysis, evaluation and benchmarking console" \
