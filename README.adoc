@@ -9,8 +9,8 @@ languages a repository actually contains, which of them the estate's language
 policy forbids, which architectural anti-patterns it shows, and how long the
 analysis itself takes.
 
-Julia, standard library only. No network at analysis time. Containerised on
-Wolfi.
+Julia, standard library only. Local analysis runs offline; live GitHub scans
+(`--github`) use `gh` and need network access. Containerised on Wolfi.
 
 toc::[]
 
@@ -45,12 +45,13 @@ As a package:
 [source,julia]
 ----
 using ProglangingLanguages
+const PL = ProglangingLanguages     # analyze/summary are not exported
 
-sweep = analyze("/path/to/meta-repos"; github = ["metadatastician"])
-println(summary(sweep.rows))
+sweep = PL.analyze("/path/to/meta-repos"; github = ["metadatastician"])
+println(PL.summary(sweep.rows))
 sweep.incomplete && error("partial scan — not a pass")
 
-v = analyze_directory("/path/to/one-repo")
+v = PL.analyze_directory("/path/to/one-repo")
 v.verdict.classification     # :DONE :CLEAN :MIGRATE :KILL :COMMUNITY_* :SCAN_FAILED
 v.passed, v.reasons           # the gate verdict, and every reason for it
 v.verdict.evidence            # pattern → the files that produced it
@@ -65,8 +66,9 @@ v.verdict.evidence            # pattern → the files that produced it
 | one repository against its own `.language-policy.toml`
 | 0 pass · 1 fail
 
-| `scan [--local DIR …] [--github ORG …] [--csv OUT] [--shallow] [--max-files N]`
-| a triage report in the estate CSV schema
+| `scan [--local DIR …] [--github ORG …] [--csv OUT] [--shallow] [--max-files N] [--allow-incomplete]`
+| a triage report in the estate CSV schema; `--local DIR` covers only the
+immediate subdirectories of `DIR` that contain a `.git` directory
 | 0 · 3 if incomplete (unless `--allow-incomplete`)
 
 | `report <report.csv>`
@@ -82,7 +84,7 @@ v.verdict.evidence            # pattern → the files that produced it
 | 0
 |===
 
-A scan that could not complete exits 3. A gate that was given a truncated walk
+A scan that could not complete exits 3 (unless `--allow-incomplete`). A gate that was given a truncated walk
 fails. A benchmark with a baseline can fail CI. Every check here is capable of
 saying no, which is the only property that makes a green run worth anything.
 
@@ -131,9 +133,13 @@ runs in CI; `tools/pin-base.sh` advances the digest with a resolver
 
 == Development
 
+Requires Julia 1.10 or newer (`[compat]` in `Project.toml`; CI tests 1.10 and
+1.11) on `PATH`. `tools/selfcheck.sh` also uses `python3` and `ruby` when
+present and reports `SKIP` for the checks they cover when they are not.
+
 [source,console]
 ----
-$ julia --project=. -e 'using Pkg; Pkg.test()'      # 151 assertions, 12 fixture repos
+$ julia --project=. -e 'using Pkg; Pkg.test()'      # 140 assertions, 12 fixture repos
 $ julia --project=. bin/proglanging.jl gate .        # the console must pass its own gate
 $ sh tools/check-containerfile.sh
 ----
@@ -143,13 +149,10 @@ Rust-without-a-prover, Deno, Nix, Vite, an Idris2 project not doing ABI work.
 They are excluded from this repository's own gate by declaration, and a direct
 walk of them still sees everything (FINDINGS §F7).
 
-CAUTION: The test suite has not been executed yet, and CI cannot execute it
-either. The sandbox this was authored in has no route to a Julia toolchain
-(`julialang-s3.julialang.org` and every mirror probed returned connection
-failures; only GitHub, PyPI and npm were reachable), and no workflow of any kind
-can start in this repository — including a seven-line `run: echo`, which is how
-we know the YAML is not the problem (`docs/FINDINGS.adoc` §F9). Until Actions is
-enabled for the repo, the reproducible check is local:
+NOTE: The original authoring sandbox had no Julia toolchain, and at the time
+no workflow could start in this repository (`docs/FINDINGS.adoc` §F9). Later
+local runs of the suite and the Actions status are recorded in
+`AFFIRMATION.adoc`. The reproducible check that needs no runner is local:
 
 [source,console]
 ----
@@ -159,8 +162,9 @@ $ ./tools/selfcheck.sh
 It runs every check that does not need a runner (TOML validity including the
 `TOML` stdlib UUID, workflow pin/`actions.lock` consistency, shell lint, the
 container floor, the fixture set, the self-gate) and prints `SKIP` for what it
-cannot do, so a partial pass is never mistaken for a green build. What *was*
-verified locally: every
+cannot do (for example when Julia or Ruby is absent); it still exits 0 then, so
+read the `SKIP` lines before treating a run as complete. What the original
+audit verified locally: every
 Julia file parses against a real Julia grammar (`tree-sitter-julia`), both TOML
 files parse, every workflow parses, all 12 fixtures and the self-gate were
 re-derived with an independent implementation of the decision tables and agreed,
