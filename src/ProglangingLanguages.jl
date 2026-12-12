@@ -8,17 +8,18 @@ languages a repository actually contains, which of them the estate's language
 policy forbids, which architectural anti-patterns it shows, and how long the
 analysis itself takes.
 
-Standard library only (`TOML` is a stdlib). No network access at analysis time:
-`Scan.github_org` shells out to `gh` when you ask for live org data, and every
-other path is filesystem-only, so a report is reproducible from a checkout.
+Standard library only (`TOML` is a stdlib). `Scan.github_org` shells out to
+`gh` when you ask for live org data, which needs network access; every other
+path is filesystem-only, so a local report is reproducible from a checkout.
 
 ```julia
 using ProglangingLanguages
-rep = analyze("/path/to/estate-repos")          # local directories
-println(summary(rep.rows))                      # triage table
+const PL = ProglangingLanguages                 # analyze/summary are not exported
+rep = PL.analyze("/path/to/estate-repos")       # local directories
+println(PL.summary(rep.rows))                   # triage table
 rep.incomplete && error("partial scan — not a pass")
 
-v = analyze_directory("/path/to/one-repo")
+v = PL.analyze_directory("/path/to/one-repo")
 v.verdict.classification                          # :DONE / :CLEAN / :MIGRATE / :KILL / ...
 v.passed, v.reasons                                # the gate verdict and why
 ```

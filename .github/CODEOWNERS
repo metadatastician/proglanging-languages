@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
-# Owner review is required on every path; the gate floor is not self-approving.
+# Every path has a code owner; whether owner review is required depends on
+# the repository rules.
 *                       @metadatastician
 /.github/workflows/     @metadatastician
-/language-policy.toml   @metadatastician
+/.language-policy.toml  @metadatastician
